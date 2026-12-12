@@ -1,22 +1,25 @@
+//! Code regarding indexing and searching the index
 use std::collections::HashMap;
 
-//TODO: Add aliases and ranking support
+/// Holds the name(s) of the entry to compare against the query
 #[derive(Debug)]
 pub struct RawIndex<'a> {
     pub name: &'a str,
     pub alternate_names: &'a [&'a str],
 }
 
+/// Retrieves the ranking and gets aliases to compare against. Weighted because it's what gets compared. Only public at the crate level.
 #[derive(Debug, Clone)]
-pub struct WeightedIndex<'a> {
-    pub ranking: i32,
-    pub name: &'a str,
-    pub aliases: &'a [String],
-    pub default_aliases: &'a [&'a str],
+pub(crate) struct WeightedIndex<'a> {
+    pub(crate) ranking: i32,
+    pub(crate) name: &'a str,
+    pub(crate) aliases: &'a [String],
+    pub(crate) default_aliases: &'a [&'a str],
 }
 
 impl<'a> RawIndex<'a> {
-    pub fn weigh_index(
+    /// Convert the raw index to a weighted index
+    pub(crate) fn weigh_index(
         &self,
         alias_config: &'a HashMap<String, Vec<String>>,
         rank_index: &HashMap<String, i32>,
@@ -37,6 +40,7 @@ impl<'a> RawIndex<'a> {
 }
 
 impl<'a> WeightedIndex<'a> {
+    /// Compare the weighted index's rank against the query
     pub fn rank_against_query(&self, query: &str) -> i32 {
         let mut comparison = compare(query, self.name);
 
@@ -62,6 +66,7 @@ impl<'a> WeightedIndex<'a> {
     }
 }
 
+/// Compare 2 strings together. A Query and the content to compare against. Checks for each of the query characters in the content in the order of the query.
 fn compare(query: &str, content: &str) -> i32 {
     let query_chars = query
         .chars()
