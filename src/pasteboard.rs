@@ -1,3 +1,4 @@
+//! The clipboard related code
 use std::path::PathBuf;
 
 use objc2::{
@@ -12,6 +13,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSNumber, NSString, NSURL};
 
+/// Colour data
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rgba {
     pub r: f64,
@@ -20,6 +22,7 @@ pub struct Rgba {
     pub a: f64,
 }
 
+/// An item that was either retrieved from the clipboard, or wants to be written to the clipboard
 #[derive(PartialEq, Clone, Debug)]
 pub enum PasteboardItem {
     Files(Vec<PathBuf>),
@@ -30,6 +33,7 @@ pub enum PasteboardItem {
 }
 
 impl PasteboardItem {
+    /// Get what's currently in the clipboard
     pub fn get_current_pasteboard_item() -> Option<Self> {
         if let Some(files) = Self::read_files()
             && !files.is_empty()
@@ -41,9 +45,12 @@ impl PasteboardItem {
             Some(PasteboardItem::Urls(url))
         } else if let Some(image) = Self::read_image() {
             Some(PasteboardItem::Image(image))
-        } else { Self::read_string().map(PasteboardItem::Text) }
+        } else {
+            Self::read_string().map(PasteboardItem::Text)
+        }
     }
 
+    /// Write this item to the clipboard
     pub fn write_to_clipboard(&self) {
         let pasteboard = NSPasteboard::generalPasteboard();
         pasteboard.clearContents();
