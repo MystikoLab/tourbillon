@@ -203,10 +203,7 @@ fn retain_bounded_with_limits(
     if history.last() == Some(&item) {
         return;
     }
-    if item
-        .retained_bytes()
-        .is_none_or(|bytes| bytes > max_bytes)
-    {
+    if item.retained_bytes().is_none_or(|bytes| bytes > max_bytes) {
         return;
     }
 
@@ -250,8 +247,14 @@ mod tests {
         retain_bounded(&mut history, PasteboardItem::Text("newest".to_string()));
 
         assert_eq!(history.len(), MAX_CLIPBOARD_HISTORY_ITEMS);
-        assert_eq!(history.last(), Some(&PasteboardItem::Text("newest".to_string())));
-        assert_eq!(history.first(), Some(&PasteboardItem::Text("1".to_string())));
+        assert_eq!(
+            history.last(),
+            Some(&PasteboardItem::Text("newest".to_string()))
+        );
+        assert_eq!(
+            history.first(),
+            Some(&PasteboardItem::Text("1".to_string()))
+        );
     }
 
     #[test]

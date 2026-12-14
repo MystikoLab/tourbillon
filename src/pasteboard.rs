@@ -136,8 +136,9 @@ impl PasteboardItem {
         else {
             return PasteboardRead::Missing;
         };
-        let Some(value) = objects
-            .firstObject()
+        let first = objects.firstObject();
+        let Some(value) = first
+            .as_deref()
             .and_then(|value| value.downcast_ref::<NSString>())
         else {
             return PasteboardRead::Missing;
@@ -198,10 +199,7 @@ impl PasteboardItem {
         let mut files = Vec::new();
         let mut total_bytes = 0usize;
         for object in objects.iter() {
-            let Some(path) = object
-                .downcast_ref::<NSURL>()
-                .and_then(|url| url.path())
-            else {
+            let Some(path) = object.downcast_ref::<NSURL>().and_then(|url| url.path()) else {
                 continue;
             };
             let path_bytes = path.lengthOfBytesUsingEncoding(NSUTF8StringEncoding);
@@ -231,8 +229,9 @@ impl PasteboardItem {
         else {
             return PasteboardRead::Missing;
         };
-        let Some(url) = objects
-            .firstObject()
+        let first = objects.firstObject();
+        let Some(url) = first
+            .as_deref()
             .and_then(|value| value.downcast_ref::<NSURL>())
         else {
             return PasteboardRead::Missing;
@@ -277,12 +276,10 @@ impl PasteboardItem {
             return false;
         }
 
-        let bytes = unsafe {
-            std::slice::from_raw_parts(data.bytes().cast::<u8>(), data.length())
-        };
-        format.dimensions(bytes).is_some_and(|(width, height)| {
-            dimensions_are_bounded(width as isize, height as isize)
-        })
+        let bytes = data.to_vec();
+        format
+            .dimensions(&bytes)
+            .is_some_and(|(width, height)| dimensions_are_bounded(width as isize, height as isize))
     }
 }
 
@@ -350,7 +347,9 @@ fn tiff_dimensions(bytes: &[u8]) -> Option<(usize, usize)> {
     let entry_count = usize::from(read_u16(ifd_offset)?);
     let entries_start = ifd_offset.checked_add(2)?;
     let entries_bytes = entry_count.checked_mul(12)?;
-    entries_start.checked_add(entries_bytes).filter(|end| *end <= bytes.len())?;
+    entries_start
+        .checked_add(entries_bytes)
+        .filter(|end| *end <= bytes.len())?;
 
     let mut width = None;
     let mut height = None;
@@ -401,8 +400,8 @@ mod tests {
     #[test]
     fn parses_bounded_tiff_dimensions() {
         let tiff = [
-            b'I', b'I', 42, 0, 8, 0, 0, 0, 2, 0, 0, 1, 4, 0, 1, 0, 0, 0, 0x80, 2, 0, 0,
-            1, 1, 4, 0, 1, 0, 0, 0, 0xe0, 1, 0, 0,
+            b'I', b'I', 42, 0, 8, 0, 0, 0, 2, 0, 0, 1, 4, 0, 1, 0, 0, 0, 0x80, 2, 0, 0, 1, 1, 4, 0,
+            1, 0, 0, 0, 0xe0, 1, 0, 0,
         ];
 
         assert_eq!(tiff_dimensions(&tiff), Some((640, 480)));
