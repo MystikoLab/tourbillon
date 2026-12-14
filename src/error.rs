@@ -1,3 +1,4 @@
+//! Error types for tourbillon. (Uses `thiserror`)
 use thiserror::Error;
 
 #[derive(Error, Debug)]

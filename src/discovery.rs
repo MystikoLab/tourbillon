@@ -371,10 +371,7 @@ fn discover_apps(dir: impl AsRef<Path>) -> Vec<App> {
             let path = x.path();
 
             let name = file_name.strip_suffix(".app").unwrap().to_string();
-            Some(App {
-                name,
-                path,
-            })
+            Some(App { name, path })
         })
         .collect()
 }

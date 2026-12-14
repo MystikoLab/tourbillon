@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub mod app;
-pub mod discovery;
+pub(crate) mod discovery;
 pub mod engine;
 pub mod error;
 pub mod index;
