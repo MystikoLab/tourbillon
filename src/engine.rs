@@ -1,3 +1,4 @@
+//! The main engine for Tourbillon. "The v16 itself"
 use std::{
     collections::HashMap,
     sync::{
@@ -37,6 +38,7 @@ impl Drop for ClipboardTask {
     }
 }
 
+/// An instance of Tourbillon's launcher
 pub struct Engine<'a> {
     queried_results: Vec<&'a dyn Actions>,
     query: String,
@@ -49,6 +51,7 @@ pub struct Engine<'a> {
 }
 
 impl<'a> Engine<'a> {
+    /// Create a new [`Engine`] struct
     pub fn new(actions: Vec<&'a dyn Actions>) -> Self {
         info!("Initialising engine once");
 
@@ -64,10 +67,12 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// Set the actions to search from
     pub fn set_actions(&mut self, actions: Vec<&'a dyn Actions>) {
         self.actions = actions;
     }
 
+    /// Start the clipboard background listener.
     pub fn start_clipboard_bg_task(&mut self) {
         if self.clipboard_task.is_some() {
             return;
@@ -110,6 +115,7 @@ impl<'a> Engine<'a> {
         });
     }
 
+    /// Load the aliases and ranking config
     pub fn load_aliases_and_ranking(
         &mut self,
         aliases: HashMap<String, Vec<String>>,
@@ -119,6 +125,7 @@ impl<'a> Engine<'a> {
         self.ranking = ranking;
     }
 
+    /// Open an app directly
     pub fn open_app(&self, app: &App) {
         self.workspace
             .openApplicationAtURL_configuration_completionHandler(
@@ -130,6 +137,7 @@ impl<'a> Engine<'a> {
         info!("Opening app")
     }
 
+    /// Returns a ranked vec of the actions that match a certain query
     pub fn query_actions(&mut self, query: &str) -> Vec<&'a dyn Actions> {
         info!("Querying actions");
         self.query = query.to_string();
@@ -153,6 +161,7 @@ impl<'a> Engine<'a> {
         self.queried_results.clone()
     }
 
+    /// Open the action at a specific index
     pub fn open_action(&mut self, index: usize) -> Result<(), ActionError> {
         let action = self
             .queried_results
@@ -167,6 +176,7 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    /// Check if the query is a mathematic query. None if it's not, Some(String) if it is.
     pub fn get_math_result(&self, query: &str) -> Option<String> {
         info!("Querying for math result");
         fend_core::evaluate(query, &mut Context::new())

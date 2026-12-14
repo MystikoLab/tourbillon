@@ -1,3 +1,4 @@
+//! System Actions
 use std::ptr;
 
 use objc2::{AnyThread, MainThreadMarker, msg_send, runtime::AnyObject};
