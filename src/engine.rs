@@ -1,7 +1,10 @@
 //! The main engine for Tourbillon. "The v16 itself"
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -16,6 +19,25 @@ use log::info;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSWorkspace, NSWorkspaceOpenConfiguration};
 
+const CLIPBOARD_POLL_INTERVAL: Duration = Duration::from_millis(100);
+const MAX_CLIPBOARD_HISTORY_ITEMS: usize = 100;
+const MAX_CLIPBOARD_HISTORY_BYTES: usize = 32 * 1024 * 1024;
+
+struct ClipboardTask {
+    cancelled: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl Drop for ClipboardTask {
+    fn drop(&mut self) {
+        self.cancelled.store(true, Ordering::Release);
+        if let Some(handle) = self.handle.take() {
+            handle.thread().unpark();
+            let _ = handle.join();
+        }
+    }
+}
+
 /// An instance of Tourbillon's launcher
 pub struct Engine<'a> {
     queried_results: Vec<&'a dyn Actions>,
@@ -25,7 +47,7 @@ pub struct Engine<'a> {
     aliases: HashMap<String, Vec<String>>,
     ranking: HashMap<String, i32>,
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
-    background_tasks: Vec<JoinHandle<()>>,
+    clipboard_task: Option<ClipboardTask>,
 }
 
 impl<'a> Engine<'a> {
@@ -41,7 +63,7 @@ impl<'a> Engine<'a> {
             aliases: HashMap::new(),
             ranking: HashMap::new(),
             clipboard_history_items: Arc::new(Mutex::new(Vec::new())),
-            background_tasks: Vec::new(),
+            clipboard_task: None,
         }
     }
 
@@ -52,23 +74,45 @@ impl<'a> Engine<'a> {
 
     /// Start the clipboard background listener.
     pub fn start_clipboard_bg_task(&mut self) {
-        let cb_hist = self.clipboard_history_items.clone();
+        if self.clipboard_task.is_some() {
+            return;
+        }
 
-        self.background_tasks.push(thread::spawn(move || {
-            loop {
-                thread::sleep(Duration::from_millis(100));
-                let current_item = PasteboardItem::get_current_pasteboard_item();
+        let cb_hist = self.clipboard_history_items.clone();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let worker_cancelled = cancelled.clone();
+
+        let handle = thread::spawn(move || {
+            let mut last_change_count = None;
+            while !worker_cancelled.load(Ordering::Acquire) {
+                thread::park_timeout(CLIPBOARD_POLL_INTERVAL);
+                if worker_cancelled.load(Ordering::Acquire) {
+                    break;
+                }
+
+                let change_count = PasteboardItem::change_count();
+                if last_change_count == Some(change_count) {
+                    continue;
+                }
+                if cb_hist.try_lock().is_err() {
+                    continue;
+                }
+                last_change_count = Some(change_count);
+
+                let Some(current_item) = PasteboardItem::get_current_pasteboard_item() else {
+                    continue;
+                };
                 let Ok(mut cb_hist) = cb_hist.try_lock() else {
                     continue;
                 };
-
-                if cb_hist.last().cloned() != current_item
-                    && let Some(has_item) = current_item
-                {
-                    cb_hist.push(has_item);
-                }
+                retain_bounded(&mut cb_hist, current_item);
             }
-        }));
+        });
+
+        self.clipboard_task = Some(ClipboardTask {
+            cancelled,
+            handle: Some(handle),
+        });
     }
 
     /// Load the aliases and ranking config
@@ -141,6 +185,42 @@ impl<'a> Engine<'a> {
     }
 }
 
+fn retain_bounded(history: &mut Vec<PasteboardItem>, item: PasteboardItem) {
+    retain_bounded_with_limits(
+        history,
+        item,
+        MAX_CLIPBOARD_HISTORY_ITEMS,
+        MAX_CLIPBOARD_HISTORY_BYTES,
+    );
+}
+
+fn retain_bounded_with_limits(
+    history: &mut Vec<PasteboardItem>,
+    item: PasteboardItem,
+    max_items: usize,
+    max_bytes: usize,
+) {
+    if history.last() == Some(&item) {
+        return;
+    }
+    if item.retained_bytes().is_none_or(|bytes| bytes > max_bytes) {
+        return;
+    }
+
+    history.push(item);
+    while history.len() > max_items || history_bytes(history) > max_bytes {
+        history.remove(0);
+    }
+}
+
+fn history_bytes(history: &[PasteboardItem]) -> usize {
+    history.iter().fold(0usize, |total, item| {
+        item.retained_bytes()
+            .and_then(|bytes| total.checked_add(bytes))
+            .unwrap_or(usize::MAX)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use crate::system::SystemAction;
@@ -156,5 +236,47 @@ mod tests {
         assert_eq!(eng.query_actions("sleep").len(), 2);
         assert_eq!(eng.query_actions("all").len(), 2);
         assert_eq!(eng.query_actions("s").len(), 6);
+    }
+
+    #[test]
+    fn clipboard_history_is_bounded_and_keeps_newest_items() {
+        let mut history = (0..MAX_CLIPBOARD_HISTORY_ITEMS)
+            .map(|index| PasteboardItem::Text(index.to_string()))
+            .collect::<Vec<_>>();
+
+        retain_bounded(&mut history, PasteboardItem::Text("newest".to_string()));
+
+        assert_eq!(history.len(), MAX_CLIPBOARD_HISTORY_ITEMS);
+        assert_eq!(
+            history.last(),
+            Some(&PasteboardItem::Text("newest".to_string()))
+        );
+        assert_eq!(
+            history.first(),
+            Some(&PasteboardItem::Text("1".to_string()))
+        );
+    }
+
+    #[test]
+    fn clipboard_history_rejects_oversized_and_duplicate_items() {
+        let mut history = vec![PasteboardItem::Text("same".to_string())];
+
+        retain_bounded(&mut history, PasteboardItem::Text("same".to_string()));
+        retain_bounded(
+            &mut history,
+            PasteboardItem::Image(vec![0; MAX_CLIPBOARD_HISTORY_BYTES + 1]),
+        );
+
+        assert_eq!(history, vec![PasteboardItem::Text("same".to_string())]);
+    }
+
+    #[test]
+    fn clipboard_history_evicts_to_aggregate_byte_limit() {
+        let mut history = vec![PasteboardItem::Image(vec![0; 4])];
+
+        retain_bounded_with_limits(&mut history, PasteboardItem::Image(vec![1; 4]), 10, 6);
+
+        assert_eq!(history, vec![PasteboardItem::Image(vec![1; 4])]);
+        assert_eq!(history_bytes(&history), 4);
     }
 }
