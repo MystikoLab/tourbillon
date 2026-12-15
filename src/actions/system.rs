@@ -5,10 +5,8 @@ use objc2::{AnyThread, MainThreadMarker, msg_send, runtime::AnyObject};
 use objc2_app_kit::NSApplication;
 use objc2_foundation::{NSAppleScript, NSString};
 
-use crate::{app::Actions, index::RawIndex};
-
-/// What's returned by SystemAction::action_id();
-pub const SYSTEM_ACTION_ID: &str = "system_action";
+use crate::actions::{Actions, SYSTEM_ACTION_ID};
+use crate::index::RawIndex;
 
 /// All the possible system actions
 pub enum SystemAction {

@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    app::{Actions, App},
+    actions::{Actions, app::App},
     config::TourbillonConfig,
     error::ActionError,
     pasteboard::PasteboardItem,
@@ -104,7 +104,12 @@ impl<'a> Engine<'a> {
         info!("Querying actions");
         self.query = Query::from_raw_query(
             query,
-            &self.config.prefix_action_id.keys().copied().collect(),
+            &self
+                .config
+                .prefix_action_id
+                .keys()
+                .copied()
+                .collect::<Vec<char>>(),
         );
 
         let mut result_actions = self
@@ -154,7 +159,7 @@ impl<'a> Engine<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::system::SystemAction;
+    use crate::actions::system::SystemAction;
 
     use super::*;
     #[test]

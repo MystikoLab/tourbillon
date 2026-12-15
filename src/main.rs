@@ -3,14 +3,12 @@
 
 use dotenvy::dotenv;
 
+use crate::actions::Actions;
+use crate::actions::{app::App, system::SystemAction};
 use crate::config::TourbillonConfig;
 use crate::engine::Engine;
-use crate::{
-    app::{Actions, App},
-    system::SystemAction,
-};
 
-pub mod app;
+pub mod actions;
 pub mod config;
 pub(crate) mod discovery;
 pub mod engine;
@@ -18,7 +16,6 @@ pub mod error;
 pub mod index;
 pub mod pasteboard;
 pub mod query;
-pub mod system;
 
 fn main() {
     dotenv().ok();

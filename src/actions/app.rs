@@ -6,13 +6,11 @@ use objc2_app_kit::NSWorkspace;
 use objc2_foundation::NSURL;
 use std::path::PathBuf;
 
-use crate::{index::RawIndex, pasteboard::PasteboardItem};
-
-/// What's returned by App::action_id();
-pub const APPLICATION_ACTION_ID: &str = "application";
-
-/// What's returned by FendResult::action_id();
-pub const MATHS_ACTION_ID: &str = "math_result";
+use crate::{
+    actions::{APPLICATION_ACTION_ID, Actions, MATHS_ACTION_ID},
+    index::RawIndex,
+    pasteboard::PasteboardItem,
+};
 
 /// An application that is installed on a User's system
 ///
@@ -37,20 +35,6 @@ impl App {
         info!("getting NSURL for app");
         NSURL::from_path(&self.path, true, None).expect("Unable to convert to a NSURL")
     }
-}
-
-/// A Trait to define all the actions the launcher can search.
-pub trait Actions {
-    /// Execute / Perform this action
-    fn call_action(&self);
-
-    /// The index used to search for this action.
-    ///
-    /// This function should not have heavy computation as it's called on every search.
-    fn index_for_action(&self) -> RawIndex<'_>;
-
-    /// Give's a unique ID for each type of action that the user may call
-    fn action_id(&self) -> &str;
 }
 
 impl Actions for App {
