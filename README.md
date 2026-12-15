@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/tourbillon_icon.png" width="100px" height="100px" />
+</p>
+
 # Tourbillon is a rust based engine that launchers need.
 
 Q: Why do we need a singular engine?
