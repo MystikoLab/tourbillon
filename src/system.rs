@@ -1,4 +1,4 @@
-//! System Actions
+//! System Actions that a user may want to run
 use std::ptr;
 
 use objc2::{AnyThread, MainThreadMarker, msg_send, runtime::AnyObject};
@@ -7,18 +7,31 @@ use objc2_foundation::{NSAppleScript, NSString};
 
 use crate::{app::Actions, index::RawIndex};
 
+/// What's returned by SystemAction::action_id();
+pub const SYSTEM_ACTION_ID: &str = "system_action";
+
+/// All the possible system actions
 pub enum SystemAction {
+    /// Quit this app itself
     QuitSelf,
+    /// Sleep the system
     Sleep,
+    /// Shutdown the system
     Shutdown,
+    /// Restart the system
     Restart,
+    /// Log the user out
     Logout,
+    /// Empty the trash
     EmptyTrash,
+    /// Eject all the connected disks
     EjectAllDisks,
+    /// Sleep all displays
     SleepAllDisplays,
 }
 
 impl SystemAction {
+    /// Perform the system action
     pub fn perform(&self) {
         match self {
             SystemAction::QuitSelf => quit_self(),
@@ -32,6 +45,7 @@ impl SystemAction {
         }
     }
 
+    /// What are the aliases that could be used to search for the system actions
     pub fn subnames(&self) -> &[&str] {
         match self {
             SystemAction::QuitSelf => &["quit", "exit"],
@@ -47,6 +61,7 @@ impl SystemAction {
         }
     }
 
+    /// What's the name for the system action
     pub fn name(&self) -> &str {
         match self {
             SystemAction::QuitSelf => "quit",
@@ -59,6 +74,8 @@ impl SystemAction {
             SystemAction::SleepAllDisplays => "sleepalldisplays",
         }
     }
+
+    /// A list of all the system actions
     pub fn index() -> Vec<SystemAction> {
         vec![
             SystemAction::Sleep,
@@ -136,7 +153,12 @@ impl Actions for SystemAction {
         RawIndex {
             name: self.name(),
             alternate_names: self.subnames(),
+            action_id: self.action_id(),
         }
+    }
+
+    fn action_id(&self) -> &str {
+        SYSTEM_ACTION_ID
     }
 }
 
