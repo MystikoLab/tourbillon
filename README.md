@@ -5,7 +5,7 @@
 # Tourbillon is a rust based engine that launchers need.
 
 Q: Why do we need a singular engine?
-A: Faster to build launchers with comparable feature parity, and also a unified platform to add the security that launchers need, allowing multiple launchers to be safer, and also more featureful than everyone having their own implementation.
+A: Faster to build launchers with comparable feature parity, and also a unified platform to add the security that launchers need, allowing multiple launchers to be safer, and also more featureful than everyone having their own implementation. Additionally, everybody doesn't need to do the same optimisations.
 
 Q: Why Rust?
 A: Rust is fast, supports the needed macOS APIs through the objc2 crates, and also offers the ability to use amazing GUI crates like GPUI if SwiftUI is undesired.
@@ -17,14 +17,25 @@ A: There are so many different launchers, and all of them have their own disadva
 
 ## Features
 
-As of now, this engine supports:
-- A few system actions
-- searching installed apps (indexed via the LaunchServices Private API)
-- Searching through the apps / actions.
-- Perform maths and unit conversion (using the engine behind [fend](https://github.com/printfn/fend))
-- Automatically add clipboard history items (files, images, urls, text and color)
-- Automated ranking when using the `.open_action` method on the engine.
-- Support for aliases and subaliases in the index.
+> Note that tourbillon is in an early stage and is looking for contributors. See the [Contributing guidelines](CONTRIBUTING.md)
+
+- [x] App opening
+- [x] Ranked searching
+- [x] Support for custom actions (defined via code)
+- [x] Clipboard history
+- [x] Unit aware calculator via [fend](https://github.com/printfn/fend)
+- [-] Basic system actions (partially completed)
+- [ ] A way to get the icon via the crate instead of manual implementation
+- [ ] System Settings pref panes opening
+- [ ] Currency conversions
+- [ ] Text translation
+- [ ] Calendar and reminders searching
+- [ ] File search
+- [ ] Emoji search
+- [ ] Snippets
+- [ ] Blacklisted apps for clipboard history
+- [ ] Screenshot search
+- [ ] Raycast extensions integration
 
 This handles most of the "low level" macOS APIs without putting too much stress on the user.
 
