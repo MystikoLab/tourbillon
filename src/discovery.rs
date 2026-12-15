@@ -26,7 +26,7 @@ use log::{error, info};
 use objc2_core_foundation::{CFArray, CFRetained, CFURL};
 use objc2_foundation::{NSBundle, NSDictionary, NSNumber, NSString, NSURL, ns_string};
 
-use crate::app::App;
+use crate::actions::app::App;
 
 /// Function signature for `LSCopyAllApplicationURLs`.
 ///

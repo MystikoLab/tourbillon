@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    app::{Actions, App},
+    actions::{Actions, app::App},
     config::TourbillonConfig,
     error::ActionError,
     pasteboard::PasteboardItem,
@@ -154,7 +154,7 @@ impl<'a> Engine<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::system::SystemAction;
+    use crate::actions::system::SystemAction;
 
     use super::*;
     #[test]
