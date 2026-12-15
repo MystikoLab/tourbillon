@@ -24,6 +24,7 @@ pub struct Engine<'a> {
     query: Query,
     actions: Vec<&'a dyn Actions>,
     workspace: Retained<NSWorkspace>,
+    /// The items that were copied to the clipboard
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
     background_tasks: Vec<JoinHandle<()>>,
 }

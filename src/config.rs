@@ -9,7 +9,10 @@ use std::collections::HashMap;
 #[derive(Default)]
 /// Everything that can be configured by a user of the launcher lives in this struct
 pub struct TourbillonConfig {
+    /// A HashMap of which prefix maps to which kind of action
     pub prefix_action_id: HashMap<char, String>,
+    /// Aliases that may be used to search for an app
     pub aliases: HashMap<String, Vec<String>>,
+    /// Which apps should be ranked higher / lower
     pub ranking: HashMap<String, i32>,
 }

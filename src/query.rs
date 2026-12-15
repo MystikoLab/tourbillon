@@ -1,3 +1,5 @@
+//! Code related to creating a [`Query`] struct
+
 /// A Query with a prefix and the raw query inside it.
 #[derive(Debug)]
 pub struct Query {
@@ -6,6 +8,7 @@ pub struct Query {
 }
 
 impl Query {
+    /// Create an empty query
     pub fn new() -> Query {
         Query {
             raw_query: String::new(),
@@ -13,6 +16,7 @@ impl Query {
         }
     }
 
+    /// Create a [`Query`] given valid prefixes and untrimmed queries
     pub fn from_raw_query(untrimmed_query: &str, prefixes: &Vec<char>) -> Query {
         let first_char = untrimmed_query.chars().nth(0).unwrap_or_default();
 

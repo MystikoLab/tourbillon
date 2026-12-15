@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+//! Tourbillon: The engine for all macOS launchers in rust
+#![deny(missing_docs)]
 
 use dotenvy::dotenv;
 

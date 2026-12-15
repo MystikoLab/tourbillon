@@ -6,8 +6,11 @@ use crate::query::Query;
 /// Holds the name(s) of the entry to compare against the query
 #[derive(Debug)]
 pub struct RawIndex<'a> {
+    /// The name of the index entry
     pub name: &'a str,
+    /// Alternate names for the index entry
     pub alternate_names: &'a [&'a str],
+    /// The index entry's action id
     pub action_id: &'a str,
 }
 

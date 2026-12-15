@@ -16,19 +16,28 @@ use objc2_foundation::{NSArray, NSData, NSDictionary, NSNumber, NSString, NSURL}
 /// Colour data
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rgba {
+    /// The red value
     pub r: f64,
+    /// The green value
     pub g: f64,
+    /// The blue value
     pub b: f64,
+    /// The alpha value
     pub a: f64,
 }
 
 /// An item that was either retrieved from the clipboard, or wants to be written to the clipboard
 #[derive(PartialEq, Clone, Debug)]
 pub enum PasteboardItem {
+    /// A set of paths
     Files(Vec<PathBuf>),
+    /// An image's bytes
     Image(Vec<u8>),
+    /// Regular text
     Text(String),
+    /// URL / links
     Urls(String),
+    /// A colour
     Colour(Rgba),
 }
 
