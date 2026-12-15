@@ -104,7 +104,12 @@ impl<'a> Engine<'a> {
         info!("Querying actions");
         self.query = Query::from_raw_query(
             query,
-            &self.config.prefix_action_id.keys().copied().collect(),
+            &self
+                .config
+                .prefix_action_id
+                .keys()
+                .copied()
+                .collect::<Vec<char>>(),
         );
 
         let mut result_actions = self
