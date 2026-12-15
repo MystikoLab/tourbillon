@@ -1,5 +1,8 @@
+use std::collections::HashMap;
+
 use dotenvy::dotenv;
 
+use crate::config::TourbillonConfig;
 use crate::engine::Engine;
 use crate::{
     app::{Actions, App},
@@ -7,11 +10,13 @@ use crate::{
 };
 
 pub mod app;
+pub mod config;
 pub(crate) mod discovery;
 pub mod engine;
 pub mod error;
 pub mod index;
 pub mod pasteboard;
+pub mod query;
 pub mod system;
 
 fn main() {
@@ -31,5 +36,15 @@ fn main() {
 
     let mut engine = Engine::new(actions);
 
-    engine.query_actions("s").len();
+    let mut config = TourbillonConfig::default();
+
+    config
+        .prefix_action_id
+        .insert('$', "system_action".to_string());
+
+    engine.set_config(config);
+
+    let acts = engine.query_actions("$").len();
+
+    dbg!(acts);
 }

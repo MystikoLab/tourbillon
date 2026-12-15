@@ -7,6 +7,8 @@ use objc2_foundation::{NSAppleScript, NSString};
 
 use crate::{app::Actions, index::RawIndex};
 
+pub const SYSTEM_ACTION_ID: &str = "system_action";
+
 pub enum SystemAction {
     QuitSelf,
     Sleep,
@@ -136,7 +138,12 @@ impl Actions for SystemAction {
         RawIndex {
             name: self.name(),
             alternate_names: self.subnames(),
+            action_id: self.action_id(),
         }
+    }
+
+    fn action_id(&self) -> &str {
+        SYSTEM_ACTION_ID
     }
 }
 

@@ -1,6 +1,5 @@
 //! The main engine for Tourbillon. "The v16 itself"
 use std::{
-    collections::HashMap,
     sync::{Arc, Mutex},
     thread::{self, JoinHandle},
     time::Duration,
@@ -8,8 +7,10 @@ use std::{
 
 use crate::{
     app::{Actions, App},
+    config::TourbillonConfig,
     error::ActionError,
     pasteboard::PasteboardItem,
+    query::Query,
 };
 use fend_core::Context;
 use log::info;
@@ -18,31 +19,45 @@ use objc2_app_kit::{NSWorkspace, NSWorkspaceOpenConfiguration};
 
 /// An instance of Tourbillon's launcher
 pub struct Engine<'a> {
+    config: TourbillonConfig,
     queried_results: Vec<&'a dyn Actions>,
-    query: String,
+    query: Query,
     actions: Vec<&'a dyn Actions>,
     workspace: Retained<NSWorkspace>,
-    aliases: HashMap<String, Vec<String>>,
-    ranking: HashMap<String, i32>,
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
     background_tasks: Vec<JoinHandle<()>>,
+}
+
+// A manual impl of Default is used due to the `workspace` field
+impl<'a> Default for Engine<'a> {
+    fn default() -> Self {
+        Engine {
+            config: TourbillonConfig::default(),
+            queried_results: Vec::new(),
+            query: Query::new(),
+            // Must be set again later. Otherwise no searching can occur
+            actions: Vec::new(),
+            workspace: NSWorkspace::sharedWorkspace(),
+            clipboard_history_items: Arc::new(Mutex::new(Vec::new())),
+            background_tasks: Vec::new(),
+        }
+    }
 }
 
 impl<'a> Engine<'a> {
     /// Create a new [`Engine`] struct
     pub fn new(actions: Vec<&'a dyn Actions>) -> Self {
+        let mut default = Engine::default();
         info!("Initialising engine once");
 
-        Engine {
-            actions,
-            queried_results: Vec::new(),
-            query: String::new(),
-            workspace: NSWorkspace::sharedWorkspace(),
-            aliases: HashMap::new(),
-            ranking: HashMap::new(),
-            clipboard_history_items: Arc::new(Mutex::new(Vec::new())),
-            background_tasks: Vec::new(),
-        }
+        default.actions = actions;
+
+        default
+    }
+
+    /// Set / update the config for the engine
+    pub fn set_config(&mut self, config: TourbillonConfig) {
+        self.config = config;
     }
 
     /// Set the actions to search from
@@ -71,16 +86,6 @@ impl<'a> Engine<'a> {
         }));
     }
 
-    /// Load the aliases and ranking config
-    pub fn load_aliases_and_ranking(
-        &mut self,
-        aliases: HashMap<String, Vec<String>>,
-        ranking: HashMap<String, i32>,
-    ) {
-        self.aliases = aliases;
-        self.ranking = ranking;
-    }
-
     /// Open an app directly
     pub fn open_app(&self, app: &App) {
         self.workspace
@@ -96,7 +101,11 @@ impl<'a> Engine<'a> {
     /// Returns a ranked vec of the actions that match a certain query
     pub fn query_actions(&mut self, query: &str) -> Vec<&'a dyn Actions> {
         info!("Querying actions");
-        self.query = query.to_string();
+        self.query = Query::from_raw_query(
+            query,
+            &self.config.prefix_action_id.keys().copied().collect(),
+        );
+
         let mut result_actions = self
             .actions
             .iter()
@@ -104,8 +113,8 @@ impl<'a> Engine<'a> {
             .filter_map(|x| {
                 let rank = x
                     .index_for_action()
-                    .weigh_index(&self.aliases, &self.ranking)
-                    .rank_against_query(query);
+                    .weigh_index(&self.config.aliases, &self.config.ranking)
+                    .rank_against_query(&self.query, &self.config.prefix_action_id);
 
                 if rank > 0 { Some((x, rank)) } else { None }
             })
@@ -124,7 +133,8 @@ impl<'a> Engine<'a> {
             .get(index)
             .ok_or(ActionError::CouldNotFindAction)?;
         action.call_action();
-        self.ranking
+        self.config
+            .ranking
             .entry(action.index_for_action().name.to_lowercase())
             .and_modify(|x| *x += 1)
             .or_insert(1);

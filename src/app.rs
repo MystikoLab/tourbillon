@@ -8,6 +8,9 @@ use std::path::PathBuf;
 
 use crate::{index::RawIndex, pasteboard::PasteboardItem};
 
+pub const APPLICATION_ACTION_ID: &str = "application";
+pub const MATHS_ACTION_ID: &str = "math_result";
+
 /// An application that is installed on a User's system
 ///
 /// Stores the app's name and it's path
@@ -40,6 +43,8 @@ pub trait Actions {
     ///
     /// This function should not have heavy computation as it's called on every search.
     fn index_for_action(&self) -> RawIndex<'_>;
+
+    fn action_id(&self) -> &str;
 }
 
 impl Actions for App {
@@ -52,7 +57,12 @@ impl Actions for App {
         RawIndex {
             name: &self.name,
             alternate_names: &[],
+            action_id: self.action_id(),
         }
+    }
+
+    fn action_id(&self) -> &str {
+        APPLICATION_ACTION_ID
     }
 }
 
@@ -66,6 +76,11 @@ impl Actions for FendResult {
         RawIndex {
             name: self.get_main_result(),
             alternate_names: &[],
+            action_id: self.action_id(),
         }
+    }
+
+    fn action_id(&self) -> &str {
+        MATHS_ACTION_ID
     }
 }
