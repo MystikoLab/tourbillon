@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use crate::{
     actions::{APPLICATION_ACTION_ID, Actions, MATHS_ACTION_ID},
+    icon::Icon,
     index::RawIndex,
     pasteboard::PasteboardItem,
 };
@@ -54,6 +55,10 @@ impl Actions for App {
     fn action_id(&self) -> &str {
         APPLICATION_ACTION_ID
     }
+
+    fn icon(&self) -> Option<Icon> {
+        Some(Icon::Path(self.path.clone()))
+    }
 }
 
 impl Actions for FendResult {
@@ -72,5 +77,9 @@ impl Actions for FendResult {
 
     fn action_id(&self) -> &str {
         MATHS_ACTION_ID
+    }
+
+    fn icon(&self) -> Option<Icon> {
+        None
     }
 }

@@ -1,9 +1,11 @@
 //! Different types of icons and functions for retrieving them
 
+use std::path::PathBuf;
+
 use objc2_app_kit::{
     NSFontWeightBlack, NSFontWeightBold, NSFontWeightHeavy, NSFontWeightLight, NSFontWeightMedium,
     NSFontWeightRegular, NSFontWeightSemibold, NSFontWeightUltraLight, NSImage,
-    NSImageSymbolConfiguration, NSImageSymbolScale,
+    NSImageSymbolConfiguration, NSImageSymbolScale, NSWorkspace,
 };
 use objc2_foundation::NSString;
 
@@ -13,6 +15,8 @@ pub enum Icon {
     SFSymbol(SFSymbolConfiguration),
     /// Raw bytes of the image
     Bytes(Vec<u8>),
+    /// The icon for a specific path
+    Path(PathBuf),
 }
 
 /// The configuration for an SFSymbol
@@ -130,6 +134,10 @@ impl Icon {
                     .TIFFRepresentation()
                     .map(|x| x.to_vec())
             }
+            Icon::Path(path) => NSWorkspace::sharedWorkspace()
+                .iconForFile(&NSString::from_str(path.to_str().unwrap_or_default()))
+                .TIFFRepresentation()
+                .map(|x| x.to_vec()),
         }
     }
 }

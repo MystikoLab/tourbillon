@@ -1,6 +1,6 @@
 //! Actions that tourbillon comes with
 
-use crate::index::RawIndex;
+use crate::{icon::Icon, index::RawIndex};
 
 pub mod app;
 pub mod system;
@@ -26,4 +26,7 @@ pub trait Actions {
 
     /// Give's a unique ID for each type of action that the user may call
     fn action_id(&self) -> &str;
+
+    /// Icon for action
+    fn icon(&self) -> Option<Icon>;
 }

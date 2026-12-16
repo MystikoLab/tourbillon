@@ -6,6 +6,7 @@ use objc2_app_kit::NSApplication;
 use objc2_foundation::{NSAppleScript, NSString};
 
 use crate::actions::{Actions, SYSTEM_ACTION_ID};
+use crate::icon::{Icon, SFSymbolConfiguration};
 use crate::index::RawIndex;
 
 /// All the possible system actions
@@ -157,6 +158,23 @@ impl Actions for SystemAction {
 
     fn action_id(&self) -> &str {
         SYSTEM_ACTION_ID
+    }
+
+    fn icon(&self) -> Option<Icon> {
+        let sf_symbol_name = match self {
+            Self::QuitSelf => "x.circle",
+            Self::Shutdown => "power",
+            Self::Restart => "arrow.clockwise",
+            Self::Sleep => "moon",
+            Self::Logout => "rectangle.portrait.and.arrow.right",
+            Self::EmptyTrash => "trash",
+            Self::EjectAllDisks => "eject",
+            Self::SleepAllDisplays => "display",
+        };
+
+        Some(Icon::SFSymbol(SFSymbolConfiguration::new(
+            sf_symbol_name.to_string(),
+        )))
     }
 }
 
