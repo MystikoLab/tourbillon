@@ -16,6 +16,7 @@ pub const SYSTEM_ACTION_ID: &str = "system_action";
 
 /// A Trait to define all the actions the launcher can search.
 pub trait Actions {
+    const ACTION_ID: &str;
     /// Execute / Perform this action
     fn call_action(&self);
 
@@ -24,9 +25,20 @@ pub trait Actions {
     /// This function should not have heavy computation as it's called on every search.
     fn index_for_action(&self) -> RawIndex<'_>;
 
-    /// Give's a unique ID for each type of action that the user may call
-    fn action_id(&self) -> &str;
-
     /// Icon for action
     fn icon(&self) -> Option<Icon>;
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::actions::{APPLICATION_ACTION_ID, Actions, app::App};
+
+    #[test]
+    fn test_action_ids() {
+        assert_eq!(
+            App::ACTION_ID,
+            APPLICATION_ACTION_ID,
+            "App action id doesn't match the application action id"
+        );
+    }
 }

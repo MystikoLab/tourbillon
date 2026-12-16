@@ -39,6 +39,7 @@ impl App {
 }
 
 impl Actions for App {
+    const ACTION_ID: &str = APPLICATION_ACTION_ID;
     /// Open the app.
     fn call_action(&self) {
         NSWorkspace::sharedWorkspace().openURL(&self.ns_url());
@@ -48,12 +49,8 @@ impl Actions for App {
         RawIndex {
             name: &self.name,
             alternate_names: &[],
-            action_id: self.action_id(),
+            action_id: Self::ACTION_ID,
         }
-    }
-
-    fn action_id(&self) -> &str {
-        APPLICATION_ACTION_ID
     }
 
     fn icon(&self) -> Option<Icon> {
@@ -62,6 +59,7 @@ impl Actions for App {
 }
 
 impl Actions for FendResult {
+    const ACTION_ID: &str = MATHS_ACTION_ID;
     /// Copy the math result to the clipboard
     fn call_action(&self) {
         PasteboardItem::Text(self.get_main_result().to_string()).write_to_clipboard();
@@ -71,12 +69,8 @@ impl Actions for FendResult {
         RawIndex {
             name: self.get_main_result(),
             alternate_names: &[],
-            action_id: self.action_id(),
+            action_id: Self::ACTION_ID,
         }
-    }
-
-    fn action_id(&self) -> &str {
-        MATHS_ACTION_ID
     }
 
     fn icon(&self) -> Option<Icon> {

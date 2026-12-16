@@ -144,6 +144,7 @@ fn finder_events_osascript(action: &str) {
 }
 
 impl Actions for SystemAction {
+    const ACTION_ID: &str = SYSTEM_ACTION_ID;
     fn call_action(&self) {
         self.perform();
     }
@@ -152,12 +153,8 @@ impl Actions for SystemAction {
         RawIndex {
             name: self.name(),
             alternate_names: self.subnames(),
-            action_id: self.action_id(),
+            action_id: Self::ACTION_ID,
         }
-    }
-
-    fn action_id(&self) -> &str {
-        SYSTEM_ACTION_ID
     }
 
     fn icon(&self) -> Option<Icon> {
