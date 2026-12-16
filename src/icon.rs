@@ -40,11 +40,10 @@ pub struct SFSymbolConfiguration {
 impl SFSymbolConfiguration {
     /// The default SFSymbol Configuration
     pub fn new(name: String) -> SFSymbolConfiguration {
-        let mut default = SFSymbolConfiguration::default();
-        default.name = name;
-        default.colour.3 = 1.;
-
-        default
+        SFSymbolConfiguration {
+            name,
+            ..Default::default()
+        }
     }
 }
 
@@ -60,12 +59,12 @@ pub enum SFSymbolScale {
     Large,
 }
 
-impl Into<NSImageSymbolScale> for SFSymbolScale {
-    fn into(self) -> NSImageSymbolScale {
-        match self {
-            Self::Small => NSImageSymbolScale::Small,
-            Self::Medium => NSImageSymbolScale::Medium,
-            Self::Large => NSImageSymbolScale::Large,
+impl From<SFSymbolScale> for NSImageSymbolScale {
+    fn from(val: SFSymbolScale) -> Self {
+        match val {
+            SFSymbolScale::Small => NSImageSymbolScale::Small,
+            SFSymbolScale::Medium => NSImageSymbolScale::Medium,
+            SFSymbolScale::Large => NSImageSymbolScale::Large,
         }
     }
 }
@@ -94,19 +93,19 @@ pub enum SFSymbolFontWeights {
     Black,
 }
 
-impl Into<f64> for SFSymbolFontWeights {
-    fn into(self) -> f64 {
+impl From<SFSymbolFontWeights> for f64 {
+    fn from(val: SFSymbolFontWeights) -> Self {
         unsafe {
-            match self {
-                Self::UltraLight => NSFontWeightUltraLight,
-                Self::Thin => NSFontWeightUltraLight,
-                Self::Light => NSFontWeightLight,
-                Self::Regular => NSFontWeightRegular,
-                Self::Medium => NSFontWeightMedium,
-                Self::Semibold => NSFontWeightSemibold,
-                Self::Bold => NSFontWeightBold,
-                Self::Heavy => NSFontWeightHeavy,
-                Self::Black => NSFontWeightBlack,
+            match val {
+                SFSymbolFontWeights::UltraLight => NSFontWeightUltraLight,
+                SFSymbolFontWeights::Thin => NSFontWeightUltraLight,
+                SFSymbolFontWeights::Light => NSFontWeightLight,
+                SFSymbolFontWeights::Regular => NSFontWeightRegular,
+                SFSymbolFontWeights::Medium => NSFontWeightMedium,
+                SFSymbolFontWeights::Semibold => NSFontWeightSemibold,
+                SFSymbolFontWeights::Bold => NSFontWeightBold,
+                SFSymbolFontWeights::Heavy => NSFontWeightHeavy,
+                SFSymbolFontWeights::Black => NSFontWeightBlack,
             }
         }
     }

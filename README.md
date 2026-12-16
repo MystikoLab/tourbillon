@@ -24,8 +24,8 @@ A: There are so many different launchers, and all of them have their own disadva
 - [x] Support for custom actions (defined via code)
 - [x] Clipboard history
 - [x] Unit aware calculator via [fend](https://github.com/printfn/fend)
-- [-] Basic system actions (partially completed)
-- [ ] A way to get the icon via the crate instead of manual implementation
+- [x] A way to get the icon via the crate instead of manual implementation
+- [x] Basic system actions
 - [ ] System Settings pref panes opening
 - [ ] Currency conversions
 - [ ] Text translation
