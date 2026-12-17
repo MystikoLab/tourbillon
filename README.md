@@ -27,13 +27,13 @@ A: There are so many different launchers, and all of them have their own disadva
 - [x] A way to get the icon via the crate instead of manual implementation
 - [x] Basic system actions
 - [x] System Settings pref panes opening
+- [x] Blacklisted apps for clipboard history
 - [ ] Currency conversions
 - [ ] Text translation
 - [ ] Calendar and reminders searching
 - [ ] File search
 - [ ] Emoji search
 - [ ] Snippets
-- [ ] Blacklisted apps for clipboard history
 - [ ] Screenshot search
 - [ ] Raycast extensions integration
 
