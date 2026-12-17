@@ -3,16 +3,20 @@
 use crate::{icon::Icon, index::RawIndex};
 
 pub mod app;
+pub mod prefpanes;
 pub mod system;
 
-/// What's returned by App::action_id();
+/// The action ID for installed apps
 pub const APPLICATION_ACTION_ID: &str = "application";
 
-/// What's returned by FendResult::action_id();
+/// The action ID for mathematic results
 pub const MATHS_ACTION_ID: &str = "math_result";
 
-/// What's returned by SystemAction::action_id();
+/// The action ID for system actions
 pub const SYSTEM_ACTION_ID: &str = "system_action";
+
+/// The action ID for settings pref panes
+pub const PREFPANES_ACTION_ID: &str = "prefpanes_action";
 
 /// A Trait to define all the actions the launcher can search.
 pub trait Actions {
