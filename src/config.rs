@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Default)]
+#[derive(Default, Clone, Debug, PartialEq)]
 /// Everything that can be configured by a user of the launcher lives in this struct
 pub struct TourbillonConfig {
     /// A HashMap of which prefix maps to which kind of action
@@ -15,4 +15,6 @@ pub struct TourbillonConfig {
     pub aliases: HashMap<String, Vec<String>>,
     /// Which apps should be ranked higher / lower
     pub ranking: HashMap<String, i32>,
+    /// Bundle URLs of apps that should not be used for copying to the clipboard
+    pub clipboard_blacklisted_apps: Vec<String>,
 }

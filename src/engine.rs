@@ -15,11 +15,11 @@ use crate::{
 use fend_core::Context;
 use log::info;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSWorkspace, NSWorkspaceOpenConfiguration};
+use objc2_app_kit::{NSPasteboard, NSWorkspace, NSWorkspaceOpenConfiguration};
 
 /// An instance of Tourbillon's launcher
 pub struct Engine<'a> {
-    config: TourbillonConfig,
+    config: Arc<Mutex<TourbillonConfig>>,
     queried_results: Vec<&'a dyn Actions>,
     query: Query,
     actions: Vec<&'a dyn Actions>,
@@ -33,7 +33,7 @@ pub struct Engine<'a> {
 impl<'a> Default for Engine<'a> {
     fn default() -> Self {
         Engine {
-            config: TourbillonConfig::default(),
+            config: Arc::new(Mutex::new(TourbillonConfig::default())),
             queried_results: Vec::new(),
             query: Query::new(),
             // Must be set again later. Otherwise no searching can occur
@@ -58,7 +58,11 @@ impl<'a> Engine<'a> {
 
     /// Set / update the config for the engine
     pub fn set_config(&mut self, config: TourbillonConfig) {
-        self.config = config;
+        let mut conf = self
+            .config
+            .lock()
+            .expect("Mutex guard has failed while setting config.");
+        *conf = config;
     }
 
     /// Set the actions to search from
@@ -69,20 +73,42 @@ impl<'a> Engine<'a> {
     /// Start the clipboard background listener.
     pub fn start_clipboard_bg_task(&mut self) {
         let cb_hist = self.clipboard_history_items.clone();
+        let config = self.config.clone();
 
         self.background_tasks.push(thread::spawn(move || {
+            let pb = NSPasteboard::generalPasteboard();
+            let mut change_count = pb.changeCount() - 1;
             loop {
                 thread::sleep(Duration::from_millis(100));
-                let current_item = PasteboardItem::get_current_pasteboard_item();
+                let app_name = NSWorkspace::sharedWorkspace()
+                    .frontmostApplication()
+                    .map(|x| x.bundleIdentifier().unwrap_or_default())
+                    .unwrap_or_default()
+                    .to_string();
+
+                let current_count = pb.changeCount();
+
                 let Ok(mut cb_hist) = cb_hist.try_lock() else {
                     continue;
                 };
 
-                if cb_hist.last().cloned() != current_item
-                    && let Some(has_item) = current_item
+                if config
+                    .lock()
+                    .expect("Config Mutex poisoned in clipboard history background task")
+                    .clipboard_blacklisted_apps
+                    .contains(&app_name)
                 {
-                    cb_hist.push(has_item);
+                    change_count = current_count
                 }
+
+                if change_count != current_count
+                    && let Some(new_item) = PasteboardItem::get_current_pasteboard_item()
+                {
+                    cb_hist.push(new_item);
+                }
+
+                // Update the count even if it didn't add because otherwise there will be high CPU usage if [`PasteboardItem::get_current_pasteboard_item()`] fails
+                change_count = current_count;
             }
         }));
     }
@@ -102,10 +128,17 @@ impl<'a> Engine<'a> {
     /// Returns a ranked vec of the actions that match a certain query
     pub fn query_actions(&mut self, query: &str) -> Vec<&'a dyn Actions> {
         info!("Querying actions");
+        let config = self
+            .config
+            .lock()
+            .expect("Mutex guard on Config failed when cloning config")
+            .clone();
         self.query = Query::from_raw_query(
             query,
             &self
                 .config
+                .lock()
+                .expect("Mutex guard on Config failed when getting Prefix")
                 .prefix_action_id
                 .keys()
                 .copied()
@@ -119,8 +152,8 @@ impl<'a> Engine<'a> {
             .filter_map(|x| {
                 let rank = x
                     .index_for_action()
-                    .weigh_index(&self.config.aliases, &self.config.ranking)
-                    .rank_against_query(&self.query, &self.config.prefix_action_id);
+                    .weigh_index(&config.aliases, &config.ranking)
+                    .rank_against_query(&self.query, &config.prefix_action_id);
 
                 if rank > 0 { Some((x, rank)) } else { None }
             })
@@ -140,6 +173,8 @@ impl<'a> Engine<'a> {
             .ok_or(ActionError::CouldNotFindAction)?;
         action.call_action();
         self.config
+            .lock()
+            .expect("Mutex guard for config poisoned when trying to open action")
             .ranking
             .entry(action.index_for_action().name.to_lowercase())
             .and_modify(|x| *x += 1)
@@ -172,5 +207,23 @@ mod tests {
         assert_eq!(eng.query_actions("sleep").len(), 2);
         assert_eq!(eng.query_actions("all").len(), 2);
         assert_eq!(eng.query_actions("s").len(), 6);
+    }
+
+    #[test]
+    fn engine_can_set_config() {
+        let mut eng = Engine::new(vec![]);
+        let mut conf = TourbillonConfig::default();
+
+        assert_eq!(*eng.config.lock().unwrap(), TourbillonConfig::default());
+        conf.clipboard_blacklisted_apps.push(String::new());
+
+        eng.set_config(conf.clone());
+
+        assert_ne!(*eng.config.lock().unwrap(), TourbillonConfig::default());
+
+        conf.clipboard_blacklisted_apps = vec![];
+        eng.set_config(conf);
+
+        assert_eq!(*eng.config.lock().unwrap(), TourbillonConfig::default());
     }
 }
