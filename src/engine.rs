@@ -208,4 +208,22 @@ mod tests {
         assert_eq!(eng.query_actions("all").len(), 2);
         assert_eq!(eng.query_actions("s").len(), 6);
     }
+
+    #[test]
+    fn engine_can_set_config() {
+        let mut eng = Engine::new(vec![]);
+        let mut conf = TourbillonConfig::default();
+
+        assert_eq!(*eng.config.lock().unwrap(), TourbillonConfig::default());
+        conf.clipboard_blacklisted_apps.push(String::new());
+
+        eng.set_config(conf.clone());
+
+        assert_ne!(*eng.config.lock().unwrap(), TourbillonConfig::default());
+
+        conf.clipboard_blacklisted_apps = vec![];
+        eng.set_config(conf);
+
+        assert_eq!(*eng.config.lock().unwrap(), TourbillonConfig::default());
+    }
 }

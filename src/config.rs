@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Debug, PartialEq)]
 /// Everything that can be configured by a user of the launcher lives in this struct
 pub struct TourbillonConfig {
     /// A HashMap of which prefix maps to which kind of action
