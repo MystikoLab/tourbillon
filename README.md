@@ -26,7 +26,7 @@ A: There are so many different launchers, and all of them have their own disadva
 - [x] Unit aware calculator via [fend](https://github.com/printfn/fend)
 - [x] A way to get the icon via the crate instead of manual implementation
 - [x] Basic system actions
-- [ ] System Settings pref panes opening
+- [x] System Settings pref panes opening
 - [ ] Currency conversions
 - [ ] Text translation
 - [ ] Calendar and reminders searching
