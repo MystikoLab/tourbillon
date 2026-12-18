@@ -18,11 +18,11 @@ use objc2::rc::Retained;
 use objc2_app_kit::{NSPasteboard, NSWorkspace, NSWorkspaceOpenConfiguration};
 
 /// An instance of Tourbillon's launcher
-pub struct Engine<'a> {
+pub struct Engine {
     config: Arc<Mutex<TourbillonConfig>>,
-    queried_results: Vec<&'a dyn Actions>,
     query: Query,
-    actions: Vec<&'a dyn Actions>,
+    actions_builder: Box<dyn Fn() -> Vec<Box<dyn Actions>>>,
+    actions: Vec<Box<dyn Actions>>,
     workspace: Retained<NSWorkspace>,
     /// The items that were copied to the clipboard
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
@@ -30,12 +30,12 @@ pub struct Engine<'a> {
 }
 
 // A manual impl of Default is used due to the `workspace` field
-impl<'a> Default for Engine<'a> {
+impl Default for Engine {
     fn default() -> Self {
         Engine {
             config: Arc::new(Mutex::new(TourbillonConfig::default())),
-            queried_results: Vec::new(),
             query: Query::new(),
+            actions_builder: Box::new(Vec::new),
             // Must be set again later. Otherwise no searching can occur
             actions: Vec::new(),
             workspace: NSWorkspace::sharedWorkspace(),
@@ -45,13 +45,14 @@ impl<'a> Default for Engine<'a> {
     }
 }
 
-impl<'a> Engine<'a> {
+impl Engine {
     /// Create a new [`Engine`] struct
-    pub fn new(actions: Vec<&'a dyn Actions>) -> Self {
+    pub fn new(actions_builder: Box<dyn Fn() -> Vec<Box<dyn Actions>>>) -> Self {
         let mut default = Engine::default();
         info!("Initialising engine once");
 
-        default.actions = actions;
+        default.actions = actions_builder();
+        default.actions_builder = Box::new(actions_builder);
 
         default
     }
@@ -65,9 +66,9 @@ impl<'a> Engine<'a> {
         *conf = config;
     }
 
-    /// Set the actions to search from
-    pub fn set_actions(&mut self, actions: Vec<&'a dyn Actions>) {
-        self.actions = actions;
+    /// Rebuild the actions to search from with the saved function
+    pub fn set_actions(&mut self) {
+        self.actions = (self.actions_builder)();
     }
 
     /// Start the clipboard background listener.
@@ -126,7 +127,7 @@ impl<'a> Engine<'a> {
     }
 
     /// Returns a ranked vec of the actions that match a certain query
-    pub fn query_actions(&mut self, query: &str) -> Vec<&'a dyn Actions> {
+    pub fn query_actions(&mut self, query: &str) -> QueryResults<'_> {
         info!("Querying actions");
         let config = self
             .config
@@ -135,10 +136,7 @@ impl<'a> Engine<'a> {
             .clone();
         self.query = Query::from_raw_query(
             query,
-            &self
-                .config
-                .lock()
-                .expect("Mutex guard on Config failed when getting Prefix")
+            &config
                 .prefix_action_id
                 .keys()
                 .copied()
@@ -148,7 +146,6 @@ impl<'a> Engine<'a> {
         let mut result_actions = self
             .actions
             .iter()
-            .copied()
             .filter_map(|x| {
                 let rank = x
                     .index_for_action()
@@ -157,18 +154,19 @@ impl<'a> Engine<'a> {
 
                 if rank > 0 { Some((x, rank)) } else { None }
             })
-            .collect::<Vec<(&dyn Actions, i32)>>();
+            .collect::<Vec<(&Box<dyn Actions>, i32)>>();
 
         result_actions.sort_unstable_by_key(|x| (-x.1, x.0.index_for_action().name.len()));
 
-        self.queried_results = result_actions.into_iter().map(|x| x.0).collect();
-        self.queried_results.clone()
+        QueryResults {
+            results: result_actions.into_iter().map(|(act, _)| &**act).collect(),
+        }
     }
 
     /// Open the action at a specific index
-    pub fn open_action(&mut self, index: usize) -> Result<(), ActionError> {
-        let action = self
-            .queried_results
+    pub fn open_action(&mut self, results: QueryResults, index: usize) -> Result<(), ActionError> {
+        let action = results
+            .results
             .get(index)
             .ok_or(ActionError::CouldNotFindAction)?;
         action.call_action();
@@ -192,26 +190,35 @@ impl<'a> Engine<'a> {
     }
 }
 
+/// Results of a query on the engine
+pub struct QueryResults<'a> {
+    /// The actions that were returned by the query
+    pub results: Vec<&'a dyn Actions>,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::actions::system::SystemAction;
 
+    fn systemactions_index() -> Vec<Box<dyn Actions>> {
+        SystemAction::index().into_iter().map(|x| x as _).collect()
+    }
+
     use super::*;
     #[test]
     fn system_actions_engine_test() {
-        let acts = SystemAction::index();
-        let mut eng = Engine::new(acts.iter().map(|x| x as _).collect());
+        let mut eng = Engine::new(Box::new(systemactions_index));
 
-        assert_eq!(eng.query_actions("quit").len(), 1);
-        assert_eq!(eng.query_actions("slep").len(), 2);
-        assert_eq!(eng.query_actions("sleep").len(), 2);
-        assert_eq!(eng.query_actions("all").len(), 2);
-        assert_eq!(eng.query_actions("s").len(), 6);
+        assert_eq!(eng.query_actions("quit").results.len(), 1);
+        assert_eq!(eng.query_actions("slep").results.len(), 2);
+        assert_eq!(eng.query_actions("sleep").results.len(), 2);
+        assert_eq!(eng.query_actions("all").results.len(), 2);
+        assert_eq!(eng.query_actions("s").results.len(), 6);
     }
 
     #[test]
     fn engine_can_set_config() {
-        let mut eng = Engine::new(vec![]);
+        let mut eng = Engine::default();
         let mut conf = TourbillonConfig::default();
 
         assert_eq!(*eng.config.lock().unwrap(), TourbillonConfig::default());
