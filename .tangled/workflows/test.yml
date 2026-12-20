@@ -1,0 +1,26 @@
+when:
+  - event: pull_request
+
+engine: nixery
+
+clone:
+  depth: 1
+
+dependencies:
+  nixpkgs:
+    - cargo
+    - rustc
+    - clippy
+    - gcc
+
+environment:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUSTFLAGS: "-Dwarnings"
+
+steps:
+  - name: cargo clippy
+    command: cargo clippy --all-targets
+
+  - name: cargo test
+    command: cargo test --all-targets
