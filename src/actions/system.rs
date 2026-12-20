@@ -75,16 +75,16 @@ impl SystemAction {
     }
 
     /// A list of all the system actions
-    pub fn index() -> Vec<SystemAction> {
+    pub fn index() -> Vec<Box<SystemAction>> {
         vec![
-            SystemAction::Sleep,
-            SystemAction::QuitSelf,
-            SystemAction::Shutdown,
-            SystemAction::Restart,
-            SystemAction::Logout,
-            SystemAction::EmptyTrash,
-            SystemAction::EjectAllDisks,
-            SystemAction::SleepAllDisplays,
+            Box::new(SystemAction::Sleep),
+            Box::new(SystemAction::QuitSelf),
+            Box::new(SystemAction::Shutdown),
+            Box::new(SystemAction::Restart),
+            Box::new(SystemAction::Logout),
+            Box::new(SystemAction::EmptyTrash),
+            Box::new(SystemAction::EjectAllDisks),
+            Box::new(SystemAction::SleepAllDisplays),
         ]
     }
 }
@@ -187,7 +187,7 @@ mod tests {
         let system_actions = SystemAction::index();
 
         for action in system_actions {
-            match action {
+            match *action {
                 SystemAction::QuitSelf => {
                     assert_eq!(action.subnames().len(), 2);
                     assert_eq!(action.name(), "quit");

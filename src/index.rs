@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use crate::query::Query;
 
 /// Holds the name(s) of the entry to compare against the query
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct RawIndex<'a> {
     /// The name of the index entry
     pub name: &'a str,
@@ -15,7 +15,7 @@ pub struct RawIndex<'a> {
 }
 
 /// Retrieves the ranking and gets aliases to compare against. Weighted because it's what gets compared. Only public at the crate level.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct WeightedIndex<'a> {
     pub(crate) ranking: i32,
     pub(crate) name: &'a str,
