@@ -1,32 +1,91 @@
 //! The main engine for Tourbillon. "The v16 itself"
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread::{self, JoinHandle},
     time::Duration,
 };
 
 use crate::{
-    actions::{Actions, app::App},
-    config::TourbillonConfig,
-    error::ActionError,
-    pasteboard::PasteboardItem,
+    actions::Actions, config::TourbillonConfig, error::ActionError, pasteboard::PasteboardItem,
     query::Query,
 };
 use fend_core::Context;
 use log::info;
-use objc2::rc::Retained;
-use objc2_app_kit::{NSPasteboard, NSWorkspace, NSWorkspaceOpenConfiguration};
+use objc2_app_kit::{NSPasteboard, NSWorkspace};
 
 /// An instance of Tourbillon's launcher
 pub struct Engine {
     config: Arc<Mutex<TourbillonConfig>>,
     query: Query,
-    actions_builder: Box<dyn Fn() -> Vec<Box<dyn Actions>>>,
-    actions: Vec<Box<dyn Actions>>,
-    workspace: Retained<NSWorkspace>,
     /// The items that were copied to the clipboard
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
     background_tasks: Vec<JoinHandle<()>>,
+    actions_engine: ActionsEngine,
+}
+
+/// The actions related fields in the [`Engine`]
+pub struct ActionsEngine {
+    actions_builder: Box<dyn Fn() -> Vec<Box<dyn Actions>>>,
+    actions: Vec<Box<dyn Actions>>,
+    rebuild_needed: Arc<AtomicBool>,
+}
+
+impl Default for ActionsEngine {
+    fn default() -> Self {
+        ActionsEngine {
+            actions_builder: Box::new(Vec::new),
+            // Must be set again later. Otherwise no searching can occur
+            actions: Vec::new(),
+            rebuild_needed: Arc::new(AtomicBool::new(true)),
+        }
+    }
+}
+
+impl ActionsEngine {
+    /// Drain the background_functions and return a vec of the handles to the threads
+    ///
+    /// Used for starting the functions that will mark the "is new rebuild needed"
+    pub fn start_background_fns(
+        &mut self,
+        functions: Vec<Box<dyn Fn(Arc<AtomicBool>) + Send + Sync>>,
+    ) -> Vec<JoinHandle<()>> {
+        let rebuild_needed = self.rebuild_needed.clone();
+        functions
+            .into_iter()
+            .map(|function| {
+                let rebuild_needed = rebuild_needed.clone();
+                thread::spawn(move || function(rebuild_needed))
+            })
+            .collect()
+    }
+
+    /// Set a new rebuild function
+    pub fn set_rebuild_fn(&mut self, new_fn: Box<dyn Fn() -> Vec<Box<dyn Actions>>>) {
+        self.actions_builder = new_fn;
+    }
+
+    /// Sets the rebuild needed to true
+    ///
+    /// A rebuild not needed function doesn't exist because it should only be set to false when a rebuild has taken place. See [`Self::rebuild_if_rebuild_needed`]
+    pub fn rebuild_is_needed(&self) {
+        self.rebuild_needed.store(true, Ordering::Relaxed);
+    }
+
+    /// Get the rebuild needed status as a normal bool
+    pub fn is_rebuild_needed(&self) -> bool {
+        self.rebuild_needed.load(Ordering::Relaxed)
+    }
+
+    /// Rebuilds the actions if a rebuild is needed and then sets rebuild needed back to false
+    pub fn rebuild_if_rebuild_needed(&mut self) {
+        if self.rebuild_needed.load(Ordering::Relaxed) {
+            self.rebuild_needed.store(false, Ordering::Relaxed);
+            self.actions = (self.actions_builder)();
+        }
+    }
 }
 
 // A manual impl of Default is used due to the `workspace` field
@@ -35,10 +94,7 @@ impl Default for Engine {
         Engine {
             config: Arc::new(Mutex::new(TourbillonConfig::default())),
             query: Query::new(),
-            actions_builder: Box::new(Vec::new),
-            // Must be set again later. Otherwise no searching can occur
-            actions: Vec::new(),
-            workspace: NSWorkspace::sharedWorkspace(),
+            actions_engine: ActionsEngine::default(),
             clipboard_history_items: Arc::new(Mutex::new(Vec::new())),
             background_tasks: Vec::new(),
         }
@@ -51,23 +107,31 @@ impl Engine {
         let mut default = Engine::default();
         info!("Initialising engine once");
 
-        default.actions = actions_builder();
-        default.actions_builder = Box::new(actions_builder);
+        if default
+            .actions_engine
+            .rebuild_needed
+            .load(Ordering::Relaxed)
+        {
+            default.actions_engine.actions = actions_builder();
+            default.actions_engine.actions_builder = Box::new(actions_builder);
+        }
 
         default
     }
 
-    /// Remove an action based on it's [`Action::index_for_action`]
+    /// Remove an action based on it's [`Actions::index_for_action`]
     ///
     /// This method doesn't remove the ranking for a certain action
     pub fn remove_action(&mut self, action: impl Actions) {
         let id = action.index_for_action();
-        self.actions.retain(|x| x.index_for_action() != id);
+        self.actions_engine
+            .actions
+            .retain(|x| x.index_for_action() != id);
     }
 
     /// Add a singular action to the list
     pub fn add_action(&mut self, action: Box<dyn Actions>) {
-        self.actions.push(action);
+        self.actions_engine.actions.push(action);
     }
 
     /// Set / update the config for the engine
@@ -81,7 +145,7 @@ impl Engine {
 
     /// Rebuild the actions to search from with the saved function
     pub fn set_actions(&mut self) {
-        self.actions = (self.actions_builder)();
+        self.actions_engine.rebuild_if_rebuild_needed();
     }
 
     /// Start the clipboard background listener.
@@ -127,20 +191,8 @@ impl Engine {
         }));
     }
 
-    /// Open an app directly
-    pub fn open_app(&self, app: &App) {
-        self.workspace
-            .openApplicationAtURL_configuration_completionHandler(
-                &app.ns_url(),
-                &NSWorkspaceOpenConfiguration::configuration(),
-                None,
-            );
-
-        info!("Opening app")
-    }
-
     /// Returns a ranked vec of the actions that match a certain query
-    pub fn query_actions(&mut self, query: &str) -> QueryResults<'_> {
+    pub fn query_actions(&mut self, query: &str) -> (QueryResults<'_>, bool) {
         info!("Querying actions");
         let config = self
             .config
@@ -157,6 +209,7 @@ impl Engine {
         );
 
         let mut result_actions = self
+            .actions_engine
             .actions
             .iter()
             .filter_map(|x| {
@@ -171,9 +224,12 @@ impl Engine {
 
         result_actions.sort_unstable_by_key(|x| (-x.1, x.0.index_for_action().name.len()));
 
-        QueryResults {
-            results: result_actions.into_iter().map(|(act, _)| &**act).collect(),
-        }
+        (
+            QueryResults {
+                results: result_actions.into_iter().map(|(act, _)| &**act).collect(),
+            },
+            self.actions_engine.is_rebuild_needed(),
+        )
     }
 
     /// Open the action at a specific index
@@ -222,11 +278,11 @@ mod tests {
     fn system_actions_engine_test() {
         let mut eng = Engine::new(Box::new(systemactions_index));
 
-        assert_eq!(eng.query_actions("quit").results.len(), 1);
-        assert_eq!(eng.query_actions("slep").results.len(), 2);
-        assert_eq!(eng.query_actions("sleep").results.len(), 2);
-        assert_eq!(eng.query_actions("all").results.len(), 2);
-        assert_eq!(eng.query_actions("s").results.len(), 6);
+        assert_eq!(eng.query_actions("quit").0.results.len(), 1);
+        assert_eq!(eng.query_actions("slep").0.results.len(), 2);
+        assert_eq!(eng.query_actions("sleep").0.results.len(), 2);
+        assert_eq!(eng.query_actions("all").0.results.len(), 2);
+        assert_eq!(eng.query_actions("s").0.results.len(), 6);
     }
 
     #[test]
