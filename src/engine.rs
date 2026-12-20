@@ -57,6 +57,19 @@ impl Engine {
         default
     }
 
+    /// Remove an action based on it's [`Action::index_for_action`]
+    ///
+    /// This method doesn't remove the ranking for a certain action
+    pub fn remove_action(&mut self, action: impl Actions) {
+        let id = action.index_for_action();
+        self.actions.retain(|x| x.index_for_action() != id);
+    }
+
+    /// Add a singular action to the list
+    pub fn add_action(&mut self, action: Box<dyn Actions>) {
+        self.actions.push(action);
+    }
+
     /// Set / update the config for the engine
     pub fn set_config(&mut self, config: TourbillonConfig) {
         let mut conf = self

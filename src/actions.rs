@@ -23,12 +23,12 @@ pub trait Actions {
     /// Execute / Perform this action
     fn call_action(&self);
 
-    /// The index used to search for this action.
+    /// The index used to search for this action. Also considered as the "id" for an application
     ///
     /// This function should not have heavy computation as it's called on every search.
     fn index_for_action(&self) -> RawIndex<'_>;
 
-    /// Give's a unique ID for each type of action that the user may call
+    /// Give's a unique ID for each type of action that the user may call. Should be the same for all actions of the same Type
     fn action_id(&self) -> &str;
 
     /// Icon for action
