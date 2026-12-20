@@ -44,18 +44,19 @@ pub enum PasteboardItem {
 impl PasteboardItem {
     /// Get what's currently in the clipboard
     pub fn get_current_pasteboard_item() -> Option<Self> {
-        if let Some(files) = Self::read_files()
+        let pasteboard = NSPasteboard::generalPasteboard();
+        if let Some(files) = Self::read_files(&pasteboard)
             && !files.is_empty()
         {
             Some(PasteboardItem::Files(files))
-        } else if let Some(colour) = Self::read_colour() {
+        } else if let Some(colour) = Self::read_colour(&pasteboard) {
             Some(PasteboardItem::Colour(colour))
-        } else if let Some(url) = Self::read_url() {
+        } else if let Some(url) = Self::read_url(&pasteboard) {
             Some(PasteboardItem::Urls(url))
-        } else if let Some(image) = Self::read_image() {
+        } else if let Some(image) = Self::read_image(&pasteboard) {
             Some(PasteboardItem::Image(image))
         } else {
-            Self::read_string().map(PasteboardItem::Text)
+            Self::read_string(&pasteboard).map(PasteboardItem::Text)
         }
     }
 
@@ -89,8 +90,7 @@ impl PasteboardItem {
         pasteboard.writeObjects(&NSArray::from_retained_slice(&arr));
     }
 
-    fn read_string() -> Option<String> {
-        let pasteboard = NSPasteboard::generalPasteboard();
+    fn read_string(pasteboard: &Retained<NSPasteboard>) -> Option<String> {
         let pasteboard_classes: Retained<NSArray<AnyClass>> =
             NSArray::from_slice(&[NSString::class()]);
 
@@ -100,9 +100,7 @@ impl PasteboardItem {
             .map(|x| x.to_string())
     }
 
-    fn read_image() -> Option<Vec<u8>> {
-        let pasteboard = NSPasteboard::generalPasteboard();
-
+    fn read_image(pasteboard: &Retained<NSPasteboard>) -> Option<Vec<u8>> {
         if let Some(data) = unsafe { pasteboard.dataForType(NSPasteboardTypePNG) } {
             return Some(data.to_vec());
         }
@@ -116,8 +114,7 @@ impl PasteboardItem {
         Some(png.to_vec())
     }
 
-    fn read_files() -> Option<Vec<PathBuf>> {
-        let pasteboard = NSPasteboard::generalPasteboard();
+    fn read_files(pasteboard: &Retained<NSPasteboard>) -> Option<Vec<PathBuf>> {
         let pasteboard_classes = NSArray::from_slice(&[NSURL::class()]);
 
         let key = unsafe { NSPasteboardURLReadingFileURLsOnlyKey };
@@ -136,8 +133,7 @@ impl PasteboardItem {
         })
     }
 
-    fn read_url() -> Option<String> {
-        let pasteboard = NSPasteboard::generalPasteboard();
+    fn read_url(pasteboard: &Retained<NSPasteboard>) -> Option<String> {
         let pasteboard_classes: Retained<NSArray<AnyClass>> =
             NSArray::from_slice(&[NSURL::class()]);
 
@@ -153,8 +149,7 @@ impl PasteboardItem {
             })
     }
 
-    fn read_colour() -> Option<Rgba> {
-        let pasteboard = NSPasteboard::generalPasteboard();
+    fn read_colour(pasteboard: &Retained<NSPasteboard>) -> Option<Rgba> {
         let pasteboard_classes: Retained<NSArray<AnyClass>> =
             NSArray::from_slice(&[NSColor::class()]);
 
