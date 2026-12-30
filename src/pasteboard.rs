@@ -87,6 +87,8 @@ impl PasteboardItem {
             }
         };
 
+        // clear the contents to increment the change count
+        pasteboard.clearContents();
         pasteboard.writeObjects(&NSArray::from_retained_slice(&arr));
     }
 

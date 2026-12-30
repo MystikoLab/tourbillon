@@ -60,7 +60,7 @@ impl PrefPane {
     }
 
     /// The list of all pref panes
-    pub fn index() -> Option<Vec<PrefPane>> {
+    pub fn index() -> Option<Vec<Box<PrefPane>>> {
         use std::fs;
 
         let mut panes = vec![];
@@ -69,7 +69,7 @@ impl PrefPane {
 
         for entry in appex_iter {
             if let Some(pane) = PrefPane::pane_from_appex(&entry.path()) {
-                panes.push(pane);
+                panes.push(Box::new(pane));
             }
         }
 

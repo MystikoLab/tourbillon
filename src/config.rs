@@ -9,12 +9,12 @@ use std::collections::HashMap;
 #[derive(Default, Clone, Debug, PartialEq)]
 /// Everything that can be configured by a user of the launcher lives in this struct
 pub struct TourbillonConfig {
-    /// A HashMap of which prefix maps to which kind of action
+    /// A HashMap of which prefix maps to which kind of action. Key is the prefix as a [char] and value is the value returned by [`crate::actions::Actions::action_id`]
     pub prefix_action_id: HashMap<char, String>,
-    /// Aliases that may be used to search for an app
+    /// Aliases that may be used to search for an app. Key is the app's name, Value is what could be used to search for that app
     pub aliases: HashMap<String, Vec<String>>,
-    /// Which apps should be ranked higher / lower
+    /// Which apps should be ranked higher / lower. Key is the app's name as raw index, and ranking is an i32 value
     pub ranking: HashMap<String, i32>,
-    /// Bundle URLs of apps that should not be used for copying to the clipboard
+    /// Bundle URLs of apps that should not be used for copying to the clipboard. App names should be lowercased.
     pub clipboard_blacklisted_apps: Vec<String>,
 }

@@ -9,7 +9,10 @@ use std::{
 };
 
 use crate::{
-    actions::Actions, config::TourbillonConfig, error::ActionError, pasteboard::PasteboardItem,
+    actions::{Actions, default_actions_builder},
+    config::TourbillonConfig,
+    error::ActionError,
+    pasteboard::PasteboardItem,
     query::Query,
 };
 use fend_core::Context;
@@ -19,7 +22,6 @@ use objc2_app_kit::{NSPasteboard, NSWorkspace};
 /// An instance of Tourbillon's launcher
 pub struct Engine {
     config: Arc<Mutex<TourbillonConfig>>,
-    query: Query,
     /// The items that were copied to the clipboard
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
     background_tasks: Vec<JoinHandle<()>>,
@@ -36,7 +38,7 @@ pub struct ActionsEngine {
 impl Default for ActionsEngine {
     fn default() -> Self {
         ActionsEngine {
-            actions_builder: Box::new(Vec::new),
+            actions_builder: Box::new(default_actions_builder),
             // Must be set again later. Otherwise no searching can occur
             actions: Vec::new(),
             rebuild_needed: Arc::new(AtomicBool::new(true)),
@@ -93,7 +95,6 @@ impl Default for Engine {
     fn default() -> Self {
         Engine {
             config: Arc::new(Mutex::new(TourbillonConfig::default())),
-            query: Query::new(),
             actions_engine: ActionsEngine::default(),
             clipboard_history_items: Arc::new(Mutex::new(Vec::new())),
             background_tasks: Vec::new(),
@@ -174,7 +175,7 @@ impl Engine {
                     .lock()
                     .expect("Config Mutex poisoned in clipboard history background task")
                     .clipboard_blacklisted_apps
-                    .contains(&app_name)
+                    .contains(&app_name.to_lowercase())
                 {
                     change_count = current_count
                 }
@@ -192,14 +193,14 @@ impl Engine {
     }
 
     /// Returns a ranked vec of the actions that match a certain query
-    pub fn query_actions(&mut self, query: &str) -> (QueryResults<'_>, bool) {
+    pub fn query_actions(&self, query: &str) -> (QueryResults<'_>, bool) {
         info!("Querying actions");
         let config = self
             .config
             .lock()
             .expect("Mutex guard on Config failed when cloning config")
             .clone();
-        self.query = Query::from_raw_query(
+        let query = Query::from_raw_query(
             query,
             &config
                 .prefix_action_id
@@ -216,7 +217,7 @@ impl Engine {
                 let rank = x
                     .index_for_action()
                     .weigh_index(&config.aliases, &config.ranking)
-                    .rank_against_query(&self.query, &config.prefix_action_id);
+                    .rank_against_query(&query, &config.prefix_action_id);
 
                 if rank > 0 { Some((x, rank)) } else { None }
             })
@@ -233,7 +234,7 @@ impl Engine {
     }
 
     /// Open the action at a specific index
-    pub fn open_action(&mut self, results: QueryResults, index: usize) -> Result<(), ActionError> {
+    pub fn open_action(&self, results: &QueryResults, index: usize) -> Result<(), ActionError> {
         let action = results
             .results
             .get(index)
@@ -260,6 +261,7 @@ impl Engine {
 }
 
 /// Results of a query on the engine
+#[derive(Clone)]
 pub struct QueryResults<'a> {
     /// The actions that were returned by the query
     pub results: Vec<&'a dyn Actions>,
@@ -276,7 +278,7 @@ mod tests {
     use super::*;
     #[test]
     fn system_actions_engine_test() {
-        let mut eng = Engine::new(Box::new(systemactions_index));
+        let eng = Engine::new(Box::new(systemactions_index));
 
         assert_eq!(eng.query_actions("quit").0.results.len(), 1);
         assert_eq!(eng.query_actions("slep").0.results.len(), 2);
