@@ -261,6 +261,7 @@ impl Engine {
 }
 
 /// Results of a query on the engine
+#[derive(Clone)]
 pub struct QueryResults<'a> {
     /// The actions that were returned by the query
     pub results: Vec<&'a dyn Actions>,
@@ -277,7 +278,7 @@ mod tests {
     use super::*;
     #[test]
     fn system_actions_engine_test() {
-        let mut eng = Engine::new(Box::new(systemactions_index));
+        let eng = Engine::new(Box::new(systemactions_index));
 
         assert_eq!(eng.query_actions("quit").0.results.len(), 1);
         assert_eq!(eng.query_actions("slep").0.results.len(), 2);
