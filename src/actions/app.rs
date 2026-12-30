@@ -29,6 +29,9 @@ impl App {
     pub fn index_system_apps() -> Vec<Box<Self>> {
         info!("Indexing apps");
         crate::discovery::get_installed_apps()
+            .into_iter()
+            .map(Box::new)
+            .collect()
     }
 
     /// Get the [`Retained<NSURL>`] for the app. Only available within the crate.
