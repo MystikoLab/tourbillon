@@ -22,7 +22,6 @@ use objc2_app_kit::{NSPasteboard, NSWorkspace};
 /// An instance of Tourbillon's launcher
 pub struct Engine {
     config: Arc<Mutex<TourbillonConfig>>,
-    query: Query,
     /// The items that were copied to the clipboard
     pub clipboard_history_items: Arc<Mutex<Vec<PasteboardItem>>>,
     background_tasks: Vec<JoinHandle<()>>,
@@ -96,7 +95,6 @@ impl Default for Engine {
     fn default() -> Self {
         Engine {
             config: Arc::new(Mutex::new(TourbillonConfig::default())),
-            query: Query::new(),
             actions_engine: ActionsEngine::default(),
             clipboard_history_items: Arc::new(Mutex::new(Vec::new())),
             background_tasks: Vec::new(),
@@ -195,14 +193,14 @@ impl Engine {
     }
 
     /// Returns a ranked vec of the actions that match a certain query
-    pub fn query_actions(&mut self, query: &str) -> (QueryResults<'_>, bool) {
+    pub fn query_actions(&self, query: &str) -> (QueryResults<'_>, bool) {
         info!("Querying actions");
         let config = self
             .config
             .lock()
             .expect("Mutex guard on Config failed when cloning config")
             .clone();
-        self.query = Query::from_raw_query(
+        let query = Query::from_raw_query(
             query,
             &config
                 .prefix_action_id
@@ -219,7 +217,7 @@ impl Engine {
                 let rank = x
                     .index_for_action()
                     .weigh_index(&config.aliases, &config.ranking)
-                    .rank_against_query(&self.query, &config.prefix_action_id);
+                    .rank_against_query(&query, &config.prefix_action_id);
 
                 if rank > 0 { Some((x, rank)) } else { None }
             })
@@ -236,7 +234,7 @@ impl Engine {
     }
 
     /// Open the action at a specific index
-    pub fn open_action(&mut self, results: QueryResults, index: usize) -> Result<(), ActionError> {
+    pub fn open_action(&self, results: &QueryResults, index: usize) -> Result<(), ActionError> {
         let action = results
             .results
             .get(index)
