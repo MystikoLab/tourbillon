@@ -9,7 +9,10 @@ use std::{
 };
 
 use crate::{
-    actions::Actions, config::TourbillonConfig, error::ActionError, pasteboard::PasteboardItem,
+    actions::{Actions, default_actions_builder},
+    config::TourbillonConfig,
+    error::ActionError,
+    pasteboard::PasteboardItem,
     query::Query,
 };
 use fend_core::Context;
@@ -36,7 +39,7 @@ pub struct ActionsEngine {
 impl Default for ActionsEngine {
     fn default() -> Self {
         ActionsEngine {
-            actions_builder: Box::new(Vec::new),
+            actions_builder: Box::new(default_actions_builder),
             // Must be set again later. Otherwise no searching can occur
             actions: Vec::new(),
             rebuild_needed: Arc::new(AtomicBool::new(true)),

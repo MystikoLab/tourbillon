@@ -1,6 +1,10 @@
 //! Actions that tourbillon comes with
 
-use crate::{icon::Icon, index::RawIndex};
+use crate::{
+    actions::{app::App, prefpanes::PrefPane, system::SystemAction},
+    icon::Icon,
+    index::RawIndex,
+};
 
 pub mod app;
 pub mod prefpanes;
@@ -33,4 +37,25 @@ pub trait Actions {
 
     /// Icon for action
     fn icon(&self) -> Option<Icon>;
+}
+
+/// This is the default actions builder that tourbillon comes with out of the box.
+///
+/// This includes system actions, installed apps, and prefpanes
+pub fn default_actions_builder() -> Vec<Box<dyn Actions>> {
+    SystemAction::index()
+        .into_iter()
+        .map(|x| x as Box<dyn Actions>)
+        .chain(
+            App::index_system_apps()
+                .into_iter()
+                .map(|x| x as Box<dyn Actions>),
+        )
+        .chain(
+            PrefPane::index()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|x| x as _),
+        )
+        .collect()
 }

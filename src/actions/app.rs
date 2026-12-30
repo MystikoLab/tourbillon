@@ -26,7 +26,7 @@ pub struct App {
 
 impl App {
     /// Get all installed apps in the user's system
-    pub fn index_system_apps() -> Vec<Self> {
+    pub fn index_system_apps() -> Vec<Box<Self>> {
         info!("Indexing apps");
         crate::discovery::get_installed_apps()
     }

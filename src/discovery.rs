@@ -250,7 +250,7 @@ fn extract_bundle_metadata(
 /// # Returns
 ///
 /// `Some(App)` if the bundle is valid and has a determinable name, `None` otherwise.
-fn query_app(url: impl AsRef<NSURL>) -> Option<App> {
+fn query_app(url: impl AsRef<NSURL>) -> Option<Box<App>> {
     let url = url.as_ref();
     let path = url.to_file_path()?;
     let bundle = NSBundle::bundleWithURL(url)?;
@@ -262,7 +262,7 @@ fn query_app(url: impl AsRef<NSURL>) -> Option<App> {
 
     let name = select_app_name(&path, &metadata)?;
 
-    Some(App { name, path })
+    Some(Box::new(App { name, path }))
 }
 
 /// Returns all installed applications discovered via Launch Services.
@@ -274,7 +274,7 @@ fn query_app(url: impl AsRef<NSURL>) -> Option<App> {
 /// # Arguments
 ///
 /// * `store_icons` - Whether to load application icons (slower but needed for display)
-pub fn get_installed_apps() -> Vec<App> {
+pub fn get_installed_apps() -> Vec<Box<App>> {
     let Some(registered_app_urls) = registered_app_urls() else {
         error!("native app discovery unavailable, falling back to directory scan");
         return fallback_get_installed_apps();
@@ -321,7 +321,7 @@ pub fn default_app_paths() -> [String; 4] {
     ]
 }
 
-pub(crate) fn fallback_get_installed_apps() -> Vec<App> {
+pub(crate) fn fallback_get_installed_apps() -> Vec<Box<App>> {
     default_app_paths()
         .into_iter()
         .flat_map(discover_apps)
@@ -333,7 +333,7 @@ pub(crate) fn fallback_get_installed_apps() -> Vec<App> {
 /// Is a fallback from the method in [`crate::platform::macos::discovery::get_installed_apps`]
 ///
 /// the directories are defined in [`crate::app::tile::elm::new`]
-fn discover_apps(dir: impl AsRef<Path>) -> Vec<App> {
+fn discover_apps(dir: impl AsRef<Path>) -> Vec<Box<App>> {
     info!("Indexing apps started");
     let entries = match fs::read_dir(dir.as_ref()) {
         Ok(entries) => entries.filter_map(Result::ok).collect::<Vec<_>>(),
@@ -371,7 +371,7 @@ fn discover_apps(dir: impl AsRef<Path>) -> Vec<App> {
             let path = x.path();
 
             let name = file_name.strip_suffix(".app").unwrap().to_string();
-            Some(App { name, path })
+            Some(Box::new(App { name, path }))
         })
         .collect()
 }
