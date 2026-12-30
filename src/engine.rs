@@ -175,7 +175,7 @@ impl Engine {
                     .lock()
                     .expect("Config Mutex poisoned in clipboard history background task")
                     .clipboard_blacklisted_apps
-                    .contains(&app_name)
+                    .contains(&app_name.to_lowercase())
                 {
                     change_count = current_count
                 }
